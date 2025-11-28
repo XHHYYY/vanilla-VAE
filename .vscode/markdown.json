@@ -1,0 +1,7 @@
+{
+	"expectation": {
+		"prefix": "/exp",
+		"body": "\\mathop{\\mathbb{E}}\\limits_{${1:ForWhat}}\\left[${2:ToWhom}\\right]",
+		"description": "Expectation notation"
+	}
+}
