@@ -20,6 +20,25 @@
 		"prefix": "/exp",
 		"body": "\\mathop{\\mathbb{E}}\\limits_{${1:ForWhat}}\\left[${2:ToWhom}\\right]",
 		"description": "Expectation notation"
+	},
+	"sum": {
+		"prefix": "/sum",
+		"body": "\\sum\\limits_{${1:from}}^{${2:to}}{${3:body}}",
+		"description": "Summation notation"
+	},
+	"prod": {
+		"prefix": "/prod",
+		"body": "\\prod\\limits_{${1:from}}^{${2:to}}{${3:body}}",
+		"description": "Product notation"
+	},
+	"()": {
+		"prefix": "/()",
+		"body": "\\left(${1:content}\\right)",
+		"description": "Auto scaling brackets"
+	},
+	"[]": {
+		"prefix": "/[]",
+		"body": "\\left[${1:content}\\right]",
+		"description": "Auto scaling square brackets"
 	}
-
 }

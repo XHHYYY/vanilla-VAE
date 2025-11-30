@@ -61,7 +61,7 @@ $\mathop{\mathbb{E}}\limits_{q(z|x)}\left[\log p(x|z)\right]$表示在根据数�
 
 $$
 \begin{align*}
-    &q(z|x)=\frac{1}{(\sqrt{2\pi})^d|\Sigma|^{\frac{1}{2}}}e^{-\frac{1}{2}(z-\mu)^\mathrm{T}(\Sigma)^{-1}(z-\mu)}\\
+    &q(z|x)=\frac{1}{(\sqrt{2\pi})^d\lvert\Sigma\rvert^{\frac{1}{2}}}e^{-\frac{1}{2}(z-\mu)^\mathrm{T}\Sigma^{-1}(z-\mu)}\\
     &p(z)=\frac{1}{(\sqrt{2\pi})^d} e^{-\frac{1}{2}z^\mathrm{T}z}\\
 \end{align*}
 $$
@@ -71,7 +71,7 @@ $$
 $$
 \begin{align*}
     D_{KL}(q(z|x)||p(z))&=\mathop{\mathbb{E}}\limits_{q(z|x)}\left[\log\frac{q(z|x)}{p(z)}\right]\\
-    &=\mathop{\mathbb{E}}\limits_{q(z|x)}\left[\log\left(\frac{1}{|\Sigma|^{\frac{1}{2}}}e^{-\frac{1}{2}(z-\mu)^\mathrm{T}(\Sigma)^{-1}(z-\mu)+\frac{1}{2}z^\mathrm{T}z}\right)\right]\\
+    &=\mathop{\mathbb{E}}\limits_{q(z|x)}\left[\log\left(\frac{1}{\lvert\Sigma\rvert^{\frac{1}{2}}}e^{-\frac{1}{2}(z-\mu)^\mathrm{T}(\Sigma)^{-1}(z-\mu)+\frac{1}{2}z^\mathrm{T}z}\right)\right]\\
     &=\log\frac{1}{|\Sigma|^{\frac{1}{2}}}+\mathop{\mathbb{E}}\limits_{q(z|x)}\left[-\frac{1}{2}\sum\limits_{j=1}^d\sum\limits_{i=1}^d(z_j-\mu_j)(z_i-\mu_i))(\Sigma^{-1})_{ij}\right]+\frac{1}{2}\mathop{\mathbb{E}}\limits_{q(z|x)}\left[z^\mathrm{T}z\right])\\
     &=\log\frac{1}{|\Sigma|^{\frac{1}{2}}}-\frac{d}{2}+\frac{1}{2}\sum\limits_{i=1}^{d}(\sigma_i^2+\mu_i^2)\\
     &=\frac{1}{2}\sum\limits_{i=1}^{d}(\mu_i^2+\sigma_i^2-\log\sigma_i^2-1)
@@ -90,3 +90,46 @@ $$
 ### 1.4
 
 #### 1.4.1
+
+假设$x$和$\hat{x}$均为$n$维，$\hat{x}$的每个维度独立，$\hat{X_i}$表示解码器输出第$i$个结果的颜色，$\hat{X_i}\in{\{1,0\}}$，1表示白色，0表示黑色，有：
+
+$$
+\begin{align*}
+    \log{p(x|z)}&=\log\left({\prod\limits_{i=1}^d}p(\hat{x_i}|z)\right)\\
+    &=\sum\limits_{i=1}^{d}{\log{p(\hat{x_i}|z)}}\\
+    &=\sum\limits_{i=1}^{d}{\log{\mathrm{Pr}(\hat{X_i}=x_i|z)}}\\
+    &=\sum\limits_{i=1}^{d}{\log{\left(\hat{x_i}^{x_i}\cdot(1-\hat{x_i})^{1-x_i}\right)}}\\
+    &=\sum\limits_{i=1}^{d}{x_i\log{\hat{x_i}}+(1-x_i)\log{(1-\hat{x_i})}}
+\end{align*}
+$$
+
+即负的二元交叉熵$-H_{BCE}(x,\hat{x})$，则：
+
+$$
+\begin{align*}
+    \mathop{\mathbb{E}}\limits_{q(z|x)}\left[\log{p(x|z)}\right]&=\mathop{\mathbb{E}}\limits_{q(z|x)}\left[\sum\limits_{i=1}^{d}{x_i\log{\hat{x_i}}+(1-x_i)\log{(1-\hat{x_i})}}\right]\\
+    &=\sum\limits_{i=1}^{d}{\left[x_i\mathop{\mathbb{E}}\limits_{q(z|x)}\left[\log\hat{x_i}\right]+(1-x_i)\mathop{\mathbb{E}}\limits_{q(z|x)}\left[\log{(1-\hat{x_i})}\right]\right]}
+\end{align*}
+$$
+
+即对$q(z|x)$求期望后的负的二元交叉熵，因此重构项与二元交叉熵等价。
+
+#### 1.4.2
+
+$$
+\begin{align*}
+    \mathop{\mathbb{E}}\limits_{q(z|x)}\left[\log{p(x|z)}\right]&=\mathop{\mathbb{E}}\limits_{q(z|x)}\left[\log{\left(\frac{1}{\sqrt{2\pi}^{n}}e^{-\frac{1}{2}(x-\hat{x})^{\mathrm{T}}(x-\hat{x})}\right)}\right]\\
+    &=\mathop{\mathbb{E}}\limits_{q(z|x)}\left[-\frac{n}{2}\log{2\pi}-\frac{1}{2}(x-\hat{x})^{\mathrm{T}}(x-\hat{x})\right]\\
+    &=-\frac{1}{2}\mathop{\mathbb{E}}\limits_{q(z|x)}\lVert x-\hat{x}\rVert_2^2-\frac{n}{2}\log{2\pi}
+\end{align*}
+$$
+
+所以题目中表达式不严格成立，差了一个$\frac{1}{2}$，如果整体乘以$2$，则常数项为：
+$$
+C=-n\log{2\pi}
+$$
+
+
+## 问题二：VAE实现
+
+
