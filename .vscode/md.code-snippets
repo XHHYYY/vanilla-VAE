@@ -17,31 +17,31 @@
 	// }
 
 	"expectation": {
-		"scope": "markdown",
+		"scope": "markdown, latex",
 		"prefix": "/exp",
 		"body": "\\mathop{\\mathbb{E}}\\limits_{${1:ForWhat}}\\left[${2:ToWhom}\\right]",
 		"description": "Expectation notation"
 	},
 	"sum": {
-		"scope": "markdown",
+		"scope": "markdown, latex",
 		"prefix": "/sum",
 		"body": "\\sum\\limits_{${1:from}}^{${2:to}}{${3:body}}",
 		"description": "Summation notation"
 	},
 	"prod": {
-		"scope": "markdown",
+		"scope": "markdown, latex",
 		"prefix": "/prod",
 		"body": "\\prod\\limits_{${1:from}}^{${2:to}}{${3:body}}",
 		"description": "Product notation"
 	},
 	"()": {
-		"scope": "markdown",
+		"scope": "markdown, latex",
 		"prefix": "/()",
 		"body": "\\left(${1:content}\\right)",
 		"description": "Auto scaling brackets"
 	},
 	"[]": {
-		"scope": "markdown",
+		"scope": "markdown, latex",
 		"prefix": "/[]",
 		"body": "\\left[${1:content}\\right]",
 		"description": "Auto scaling square brackets"

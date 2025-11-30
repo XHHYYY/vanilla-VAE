@@ -381,6 +381,102 @@ def train_model(model, train_loader, test_loader, optimizer, device):
     return train_losses, test_losses, train_bces, train_klds
 
 
+def find_digit_images(model, test_loader, digit1, digit2, device):
+    """Find specific digit images from test dataset"""
+    model.eval()
+    found_digit1 = None
+    found_digit2 = None
+    z1_list = []
+    z2_list = []
+    
+    with torch.no_grad():
+        for data, labels in test_loader:
+            data = data.view(-1, INPUT_DIM).to(device)
+            
+            # Get latent vectors for all images in batch
+            mu, logvar = model.encode(data)
+            z = model.reparameterize(mu, logvar)
+            
+            # Find images of the specified digits
+            for i in range(len(labels)):
+                label = labels[i].item()
+                if label == digit1 and found_digit1 is None:
+                    found_digit1 = data[i:i+1]
+                    z1_list.append(mu[i:i+1])
+                elif label == digit2 and found_digit2 is None:
+                    found_digit2 = data[i:i+1]
+                    z2_list.append(mu[i:i+1])
+                
+                # Break if we found both digits
+                if found_digit1 is not None and found_digit2 is not None:
+                    break
+            
+            if found_digit1 is not None and found_digit2 is not None:
+                break
+    
+    if found_digit1 is None or found_digit2 is None:
+        raise ValueError(f"Could not find both digits {digit1} and {digit2} in test dataset")
+    
+    return found_digit1, found_digit2, z1_list[0], z2_list[0]
+
+
+def interpolate_latent_space(z1, z2, num_steps=10):
+    """Perform linear interpolation between two latent vectors"""
+    # Create interpolation weights
+    alphas = torch.linspace(0, 1, num_steps)
+    
+    # Perform interpolation
+    interpolated_z = []
+    for alpha in alphas:
+        z_interp = (1 - alpha) * z1 + alpha * z2
+        interpolated_z.append(z_interp)
+    
+    return torch.cat(interpolated_z, dim=0), alphas
+
+
+def visualize_interpolation(model, test_loader, device, digit1=3, digit2=9, num_steps=10):
+    """Visualize interpolation between two digits in latent space"""
+    print(f"\nGenerating interpolation between digit {digit1} and digit {digit2}...")
+    
+    # Create interpolation directory
+    interp_dir = 'imgs/interpolation'
+    os.makedirs(interp_dir, exist_ok=True)
+    
+    model.eval()
+    
+    # Find images of the specified digits
+    img1, img2, z1, z2 = find_digit_images(model, test_loader, digit1, digit2, device)
+    
+    # Perform interpolation
+    interpolated_z, alphas = interpolate_latent_space(z1, z2, num_steps)
+    
+    # Decode interpolated latent vectors
+    with torch.no_grad():
+        interpolated_images = model.decode(interpolated_z)
+    
+    # Convert to numpy for plotting
+    interpolated_images = interpolated_images.view(-1, 1, 28, 28).cpu()
+    
+    # Create the plot
+    fig, axes = plt.subplots(1, num_steps, figsize=(20, 6))
+
+    # Plot interpolated images
+    for i in range(num_steps):
+        axes[i].imshow(interpolated_images[i].squeeze(), cmap='gray')
+        axes[i].axis('off')
+        axes[i].set_title(f'α={alphas[i]:.2f}', fontsize=20)
+
+    plt.suptitle(f'Latent Space Interpolation: {digit1} → {digit2}', fontsize=25, y=0.98)
+    plt.tight_layout()
+    
+    # Save the plot
+    filename = f'{interp_dir}/interpolation_{digit1}_to_{digit2}.png'
+    plt.savefig(filename, dpi=150, bbox_inches='tight')
+    plt.show()
+    
+    print(f"Interpolation visualization saved to '{filename}'")
+
+
 def generate_visualizations(model, test_loader, device, train_losses=None, test_losses=None, train_bces=None, train_klds=None):
     """Generate all visualizations"""
     print("\nGenerating visualizations...")
@@ -401,6 +497,8 @@ def generate_visualizations(model, test_loader, device, train_losses=None, test_
     # Visualize latent space
     visualize_latent_space(model, test_loader, device)
     
+    visualize_interpolation(model, test_loader, device, 1, 6, 10)
+    
     print("\nAll visualizations saved to 'imgs/' directory!")
 
 
@@ -408,14 +506,13 @@ def main():
     """Main function with training/loading option"""
     parser = argparse.ArgumentParser(description='VAE on MNIST')
     parser.add_argument('--train', action='store_true', 
-                       help='Train the model from scratch')
+                       help='Train model from scratch')
     parser.add_argument('--model-path', type=str, default='vae_mnist.pth',
                        help='Path to saved model file')
     parser.add_argument('--no-viz', action='store_true',
                        help='Skip visualization generation')
     
     args = parser.parse_args()
-    
     print("=" * 60)
     print("Vanilla VAE on MNIST")
     print("=" * 60)
@@ -473,6 +570,7 @@ def main():
             print("Please train the model first using: python vae_demo.py --train")
             return
 
+
     # Generate visualizations
     if not args.no_viz:
         generate_visualizations(
@@ -485,3 +583,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

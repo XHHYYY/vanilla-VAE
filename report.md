@@ -178,9 +178,13 @@ def loss_function(reconstruction, x, mu, logvar):
 
 ![loss](imgs/training_curves.png)
 
+随着训练轮数增加，总LOSS逐渐减少并收敛于102附近，模型拟合效果较好。
+
 ### 2.2 对比$x$和$\hat{x}$
 
 ![reconstruction](imgs/reconstruction.png)
+
+模型根据隐空间采样重构出来的结果与原图片相似度较高，说明模型准确通过隐空间掌握了图片特征。
 
 ### 2.3 隐空间进行采样结果
 
@@ -190,4 +194,33 @@ def loss_function(reconstruction, x, mu, logvar):
 
 ![visualization-mu](imgs/latent_space.png)
 
+从两个维度上来看隐空间数据混叠较大，但是通过不同颜色能够看出不同数字的数据点分别有聚集现象，不同颜色的点之间存在分隔，说明在更高维度可以区分不同数字。
+
 ### 2.5 隐变量插值
+
+实现了`find_digit_images`、`interpolate_latent_space`、`visualize_interpolation`函数来插值并可视化。
+
+![interpolation](imgs/interpolation/interpolation_1_to_6.png)
+
+符合预期，隐空间表征图片的特征，通过线性插值两个图片的隐空间矢量，应当能构呈现出从一个数字到另一个数字的渐变过程，插值结果很好地呈现了这一点。
+
+## 问题三：不同度量
+
+### 3.1
+
+#### 3.1.1
+
+对于JS散度，考虑第一项：
+
+$$
+\begin{align*}
+    D_{KL}(q(z|x)||\frac{q(z|x)}{p(z)})&=\mathop{\mathbb{E}}\limits_{q(z|x)}\left[\log{\frac{2q(z|x)}{q(z|x)+p(z)}}\right]\\
+    &=\mathop{\mathbb{E}}\limits_{q(z|x)}\left[\log{\frac{q(z|x)}{\frac{1}{\sqrt{2\pi}^d\lvert\Sigma\rvert^{\frac{1}{2}}}e^{-\frac{1}{2}(z-\mu)^{\mathrm{T}}\Sigma^{-1}(z-\mu)}+\frac{1}{\sqrt{2\pi}^d}e^{-\frac{1}{2}z^{\mathrm{T}}z}}}\right]
+\end{align*}
+$$
+
+表达式中对数项与分母的指数项求和嵌套，难以化简为方便计算的形式，因此难以使用JS散度替换KL散度。
+
+#### 3.1.2
+
+
