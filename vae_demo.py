@@ -54,7 +54,10 @@ class VAE(nn.Module):
         return mu, logvar
 
     def reparameterize(self, mu, logvar):
-        # TODO: calculate z based on mu and logvar
+        # calculate z based on mu and logvar
+        sigma = torch.exp(0.5 * logvar)
+        epsilon = torch.randn_like(sigma)
+        z = mu + sigma * epsilon
         return z
 
     def decode(self, z):
@@ -62,7 +65,9 @@ class VAE(nn.Module):
         Decode latent vector to reconstruction.
         Returns probability for each pixel (using sigmoid).
         """
-        # TODO: calculate pixel-wise probabilities (reconstruction)
+        # calculate pixel-wise probabilities (reconstruction)
+        h = F.relu(self.fc3(z))
+        reconstruction = torch.sigmoid(self.fc4(h))
         return reconstruction
 
     def forward(self, x):
@@ -90,10 +95,9 @@ def loss_function(reconstruction, x, mu, logvar):
     Reconstruction Loss: Binary Cross Entropy (treating pixels as Bernoulli)
     KL Divergence: Analytical KL between N(mu, sigma) and N(0, I)
     """
-    # TODO: BCE = ?
-
-    # TODO: KLD = ?
-
+    sigma2 = torch.exp(logvar)
+    BCE = F.binary_cross_entropy(reconstruction, x, reduction='sum')
+    KLD = 0.5 * torch.sum(mu.pow(2) + sigma2 - logvar - 1)
     return BCE + KLD, BCE, KLD
 
 
@@ -217,7 +221,7 @@ def visualize_reconstruction(model, test_loader, device, n_images=10):
             axes[1, i].set_title('Reconstructed', fontsize=12)
 
     plt.tight_layout()
-    plt.savefig('reconstruction.png', dpi=150, bbox_inches='tight')
+    plt.savefig('imgs/reconstruction.png', dpi=150, bbox_inches='tight')
     plt.show()
 
 
@@ -241,7 +245,7 @@ def generate_samples(model, device, n_samples=20):
 
     plt.suptitle('Generated Samples from VAE', fontsize=14)
     plt.tight_layout()
-    plt.savefig('generated_samples.png', dpi=150, bbox_inches='tight')
+    plt.savefig('imgs/generated_samples.png', dpi=150, bbox_inches='tight')
     plt.show()
 
 
@@ -269,7 +273,7 @@ def visualize_latent_space(model, test_loader, device):
     plt.xlabel('Latent Dimension 1')
     plt.ylabel('Latent Dimension 2')
     plt.title('Latent Space Visualization (First 2 Dimensions)')
-    plt.savefig('latent_space.png', dpi=150, bbox_inches='tight')
+    plt.savefig('imgs/latent_space.png', dpi=150, bbox_inches='tight')
     plt.show()
 
 
@@ -303,7 +307,7 @@ def plot_training_curves(train_losses, test_losses, train_bces, train_klds):
     axes[2].grid(True)
 
     plt.tight_layout()
-    plt.savefig('training_curves.png', dpi=150, bbox_inches='tight')
+    plt.savefig('imgs/training_curves.png', dpi=150, bbox_inches='tight')
     plt.show()
 
 

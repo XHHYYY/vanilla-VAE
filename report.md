@@ -82,10 +82,10 @@ $$
 
 为了实现产生的$z$服从$\mathcal{N}(\mu,\Sigma)$，可以从使用标准差调制标准正态分布得到，即：
 $$
-z=\mu+\sigma^\mathrm{T}\cdot\varepsilon
+z=\mu+\sigma\odot\varepsilon
 $$
 
-其中，$\varepsilon\sim\mathcal{N}(\bm{0},\bm{I})$，这样操作的好处在于对隐空间的采样操作转变为概率分布可导的调制操作，以实现网络的反向传播。
+其中，$\odot$表示两个$\varepsilon\sim\mathcal{N}(\bm{0},\bm{I})$，这样操作的好处在于对隐空间的采样操作转变为概率分布可导的调制操作，以实现网络的反向传播。
 
 ### 1.4
 
@@ -129,7 +129,65 @@ $$
 C=-n\log{2\pi}
 $$
 
-
 ## 问题二：VAE实现
 
+### 代码补全
 
+`reparameterize`函数：
+
+```python
+def reparameterize(self, mu, logvar):
+    # calculate z based on mu and logvar
+    sigma = torch.exp(0.5 * logvar)
+    epsilon = torch.randn_like(sigma)
+    z = mu + sigma * epsilon
+    return z
+```
+
+`decode`函数：
+
+```python
+def decode(self, z):
+    """
+    Decode latent vector to reconstruction.
+    Returns probability for each pixel (using sigmoid).
+    """
+    # calculate pixel-wise probabilities (reconstruction)
+    h = F.relu(self.fc3(z))
+    reconstruction = torch.sigmoid(self.fc4(h))
+    return reconstruction
+```
+
+`loss_function`函数：
+
+```python
+def loss_function(reconstruction, x, mu, logvar):
+    """
+    VAE Loss = Reconstruction Loss + KL Divergence
+
+    Reconstruction Loss: Binary Cross Entropy (treating pixels as Bernoulli)
+    KL Divergence: Analytical KL between N(mu, sigma) and N(0, I)
+    """
+    sigma2 = torch.exp(logvar)
+    BCE = F.binary_cross_entropy(reconstruction, x, reduction='sum')
+    KLD = 0.5 * torch.sum(mu.pow(2) + sigma2 - logvar - 1)
+    return BCE + KLD, BCE, KLD
+```
+
+### 2.1 训练过程中2个loss的变化
+
+![loss](imgs/training_curves.png)
+
+### 2.2 对比$x$和$\hat{x}$
+
+![reconstruction](imgs/reconstruction.png)
+
+### 2.3 隐空间进行采样结果
+
+![latent](imgs/generated_samples.png)
+
+### 2.4 $\mu$的可视化
+
+![visualization-mu](imgs/latent_space.png)
+
+### 2.5 隐变量插值
