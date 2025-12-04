@@ -99,8 +99,12 @@ def loss_function(reconstruction, x, mu, logvar):
     """
     sigma2 = torch.exp(logvar)
     BCE = F.binary_cross_entropy(reconstruction, x, reduction='sum')
-    KLD = 0.5 * torch.sum(mu.pow(2) + sigma2 - logvar - 1)
-    return BCE + KLD, BCE, KLD
+    if not IS_WASSERSTEIN:
+        KLD = 0.5 * torch.sum(mu.pow(2) + sigma2 - logvar - 1)
+        return BCE + KLD, BCE, KLD
+    else:
+        Wasserstein2 = torch.sqrt(torch.sum((mu.pow(2) + (torch.sqrt(sigma2) - 1).pow(2))))
+        return BCE + Wasserstein2, BCE, Wasserstein2
 
 
 def get_data_loaders(batch_size):
@@ -193,7 +197,7 @@ def test_epoch(model, test_loader, device):
     return test_loss / n_samples, test_bce / n_samples, test_kld / n_samples
 
 
-def visualize_reconstruction(model, test_loader, device, n_images=10):
+def visualize_reconstruction(img_path, model, test_loader, device, n_images=10):
     """Visualize original images and their reconstructions"""
     model.eval()
 
@@ -223,11 +227,11 @@ def visualize_reconstruction(model, test_loader, device, n_images=10):
             axes[1, i].set_title('Reconstructed', fontsize=12)
 
     plt.tight_layout()
-    plt.savefig('imgs/reconstruction.png', dpi=150, bbox_inches='tight')
+    plt.savefig(img_path+'reconstruction.png', dpi=150, bbox_inches='tight')
     plt.show()
 
 
-def generate_samples(model, device, n_samples=20):
+def generate_samples(img_path, model, device, n_samples=20):
     """Generate new samples from the model"""
     model.eval()
 
@@ -247,11 +251,11 @@ def generate_samples(model, device, n_samples=20):
 
     plt.suptitle('Generated Samples from VAE', fontsize=14)
     plt.tight_layout()
-    plt.savefig('imgs/generated_samples.png', dpi=150, bbox_inches='tight')
+    plt.savefig(img_path+'generated_samples.png', dpi=150, bbox_inches='tight')
     plt.show()
 
 
-def visualize_latent_space(model, test_loader, device):
+def visualize_latent_space(img_path, model, test_loader, device):
     """Visualize the 2D latent space (only works well with latent_dim=2)"""
     model.eval()
 
@@ -275,11 +279,11 @@ def visualize_latent_space(model, test_loader, device):
     plt.xlabel('Latent Dimension 1')
     plt.ylabel('Latent Dimension 2')
     plt.title('Latent Space Visualization (First 2 Dimensions)')
-    plt.savefig('imgs/latent_space.png', dpi=150, bbox_inches='tight')
+    plt.savefig(img_path+'latent_space.png', dpi=150, bbox_inches='tight')
     plt.show()
 
 
-def plot_training_curves(train_losses, test_losses, train_bces, train_klds):
+def plot_training_curves(img_path, train_losses, test_losses, train_bces, train_klds):
     """Plot training curves"""
     fig, axes = plt.subplots(1, 3, figsize=(15, 4))
 
@@ -309,7 +313,7 @@ def plot_training_curves(train_losses, test_losses, train_bces, train_klds):
     axes[2].grid(True)
 
     plt.tight_layout()
-    plt.savefig('imgs/training_curves.png', dpi=150, bbox_inches='tight')
+    plt.savefig(img_path+'training_curves.png', dpi=150, bbox_inches='tight')
     plt.show()
 
 
@@ -434,13 +438,9 @@ def interpolate_latent_space(z1, z2, num_steps=10):
     return torch.cat(interpolated_z, dim=0), alphas
 
 
-def visualize_interpolation(model, test_loader, device, digit1=3, digit2=9, num_steps=10):
+def visualize_interpolation(img_path, model, test_loader, device, digit1=3, digit2=9, num_steps=10):
     """Visualize interpolation between two digits in latent space"""
     print(f"\nGenerating interpolation between digit {digit1} and digit {digit2}...")
-    
-    # Create interpolation directory
-    interp_dir = 'imgs/interpolation'
-    os.makedirs(interp_dir, exist_ok=True)
     
     model.eval()
     
@@ -470,7 +470,7 @@ def visualize_interpolation(model, test_loader, device, digit1=3, digit2=9, num_
     plt.tight_layout()
     
     # Save the plot
-    filename = f'{interp_dir}/interpolation_{digit1}_to_{digit2}.png'
+    filename = f'{img_path}interpolation_{digit1}_to_{digit2}.png'
     plt.savefig(filename, dpi=150, bbox_inches='tight')
     plt.show()
     
@@ -483,21 +483,28 @@ def generate_visualizations(model, test_loader, device, train_losses=None, test_
     
     # Create imgs directory if it doesn't exist
     os.makedirs('imgs', exist_ok=True)
+    os.makedirs('imgs/KLD', exist_ok=True)
+    os.makedirs('imgs/W_distance', exist_ok=True)
+    
+    if not IS_WASSERSTEIN:
+        img_path = 'imgs/KLD/'
+    else:
+        img_path = 'imgs/W_distance/'
     
     # Plot training curves if training history is available
     if train_losses and test_losses and train_bces and train_klds:
-        plot_training_curves(train_losses, test_losses, train_bces, train_klds)
+        plot_training_curves(img_path, train_losses, test_losses, train_bces, train_klds)
     
     # Visualize reconstructions
-    visualize_reconstruction(model, test_loader, device)
+    visualize_reconstruction(img_path, model, test_loader, device)
     
     # Generate new samples
-    generate_samples(model, device)
+    generate_samples(img_path, model, device)
     
     # Visualize latent space
-    visualize_latent_space(model, test_loader, device)
+    visualize_latent_space(img_path, model, test_loader, device)
     
-    visualize_interpolation(model, test_loader, device, 1, 6, 10)
+    visualize_interpolation(img_path, model, test_loader, device, 1, 6, 10)
     
     print("\nAll visualizations saved to 'imgs/' directory!")
 
@@ -511,8 +518,16 @@ def main():
                        help='Path to saved model file')
     parser.add_argument('--no-viz', action='store_true',
                        help='Skip visualization generation')
+    parser.add_argument('--w_distance', action='store_true',
+                       help='choose Wasserstein-2 distance instead of KL Divergence')
     
     args = parser.parse_args()
+    global IS_WASSERSTEIN
+    if args.w_distance:
+        IS_WASSERSTEIN = True
+    else:
+        IS_WASSERSTEIN = False
+        
     print("=" * 60)
     print("Vanilla VAE on MNIST")
     print("=" * 60)

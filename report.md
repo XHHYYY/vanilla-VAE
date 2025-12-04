@@ -176,23 +176,23 @@ def loss_function(reconstruction, x, mu, logvar):
 
 ### 2.1 训练过程中2个loss的变化
 
-![loss](imgs/training_curves.png)
+![loss](imgs/KLD/training_curves.png)
 
 随着训练轮数增加，总LOSS逐渐减少并收敛于102附近，模型拟合效果较好。
 
 ### 2.2 对比$x$和$\hat{x}$
 
-![reconstruction](imgs/reconstruction.png)
+![reconstruction](imgs/KLD/reconstruction.png)
 
 模型根据隐空间采样重构出来的结果与原图片相似度较高，说明模型准确通过隐空间掌握了图片特征。
 
 ### 2.3 隐空间进行采样结果
 
-![latent](imgs/generated_samples.png)
+![latent](imgs/KLD/generated_samples.png)
 
 ### 2.4 $\mu$的可视化
 
-![visualization-mu](imgs/latent_space.png)
+![visualization-mu](imgs/KLD/latent_space.png)
 
 从两个维度上来看隐空间数据混叠较大，但是通过不同颜色能够看出不同数字的数据点分别有聚集现象，不同颜色的点之间存在分隔，说明在更高维度可以区分不同数字。
 
@@ -200,7 +200,7 @@ def loss_function(reconstruction, x, mu, logvar):
 
 实现了`find_digit_images`、`interpolate_latent_space`、`visualize_interpolation`函数来插值并可视化。
 
-![interpolation](imgs/interpolation/interpolation_1_to_6.png)
+![interpolation](imgs/KLD/interpolation_1_to_6.png)
 
 符合预期，隐空间表征图片的特征，通过线性插值两个图片的隐空间矢量，应当能构呈现出从一个数字到另一个数字的渐变过程，插值结果很好地呈现了这一点。
 
