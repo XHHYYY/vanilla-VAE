@@ -45,5 +45,17 @@
 		"prefix": "/[]",
 		"body": "\\left[${1:content}\\right]",
 		"description": "Auto scaling square brackets"
+	},
+	"abs": {
+		"scope": "markdown, latex",
+		"prefix": "/abs",
+		"body": "\\lvert${1:content}\\rvert",
+		"description": "Auto scaling absolute value bars"
+	},
+	"abs2": {
+		"scope": "markdown, latex",
+		"prefix": "/abs2",
+		"body": "\\lVert${1:content}\\rVert",
+		"description": "Auto scaling double absolute value bars"
 	}
 }

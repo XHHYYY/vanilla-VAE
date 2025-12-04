@@ -223,4 +223,26 @@ $$
 
 #### 3.1.2
 
+已知：
 
+$$
+q(z|x)\sim N(\mu,\Sigma),p(z)\sim N(\mathbf{0,I})
+$$
+
+两个多元高斯分布的Wasserstein-2距离为：
+
+$$
+\mathcal{W}^2[p,q]=\lVert\mu_p-\mu_q\rVert^2+\mathrm{Tr}(\Sigma_p)+\mathrm{Tr}(\Sigma_q)-2\mathrm{Tr}\left((\Sigma_p^{\frac{1}{2}}\Sigma_q\Sigma_p^{\frac{1}{2}}\right)^{\frac{1}{2}}
+$$
+
+代入得
+
+$$
+\mathcal{W}^2[p,q]=\lVert\mu\rVert^2+d+\sum\limits_{i=1}^{d}{\sigma_i^2}-2\sum\limits_{i=1}^{d}{\sigma_i}
+$$
+
+所以p和q的w距离为：
+
+$$
+\mathcal{W}[p,q]=\sqrt{\sum\limits_{i=1}^{d}{\left(\mu_i^2+(\sigma_i-1)^2\right)}}
+$$
