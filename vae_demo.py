@@ -99,12 +99,9 @@ def loss_function(reconstruction, x, mu, logvar):
     """
     sigma2 = torch.exp(logvar)
     BCE = F.binary_cross_entropy(reconstruction, x, reduction='sum')
-    if not IS_WASSERSTEIN:
-        KLD = 0.5 * torch.sum(mu.pow(2) + sigma2 - logvar - 1)
-        return BCE + KLD, BCE, KLD
-    else:
-        Wasserstein2 = torch.sqrt(torch.sum((mu.pow(2) + (torch.sqrt(sigma2) - 1).pow(2))))
-        return BCE + Wasserstein2, BCE, Wasserstein2
+    KLD = 0.5 * torch.sum(mu.pow(2) + sigma2 - logvar - 1)
+    return BCE + KLD, BCE, KLD # 加上交叉熵，其实是减去负的交叉熵
+
 
 
 def get_data_loaders(batch_size):
@@ -483,13 +480,9 @@ def generate_visualizations(model, test_loader, device, train_losses=None, test_
     
     # Create imgs directory if it doesn't exist
     os.makedirs('imgs', exist_ok=True)
-    os.makedirs('imgs/KLD', exist_ok=True)
-    os.makedirs('imgs/W_distance', exist_ok=True)
+    os.makedirs('imgs/KLD/', exist_ok=True)
     
-    if not IS_WASSERSTEIN:
-        img_path = 'imgs/KLD/'
-    else:
-        img_path = 'imgs/W_distance/'
+    img_path = 'imgs/KLD/'
     
     # Plot training curves if training history is available
     if train_losses and test_losses and train_bces and train_klds:
@@ -506,7 +499,7 @@ def generate_visualizations(model, test_loader, device, train_losses=None, test_
     
     visualize_interpolation(img_path, model, test_loader, device, 1, 6, 10)
     
-    print("\nAll visualizations saved to 'imgs/' directory!")
+    print(f"\nAll visualizations saved to {img_path} directory!")
 
 
 def main():
@@ -518,15 +511,7 @@ def main():
                        help='Path to saved model file')
     parser.add_argument('--no-viz', action='store_true',
                        help='Skip visualization generation')
-    parser.add_argument('--w_distance', action='store_true',
-                       help='choose Wasserstein-2 distance instead of KL Divergence')
-    
     args = parser.parse_args()
-    global IS_WASSERSTEIN
-    if args.w_distance:
-        IS_WASSERSTEIN = True
-    else:
-        IS_WASSERSTEIN = False
         
     print("=" * 60)
     print("Vanilla VAE on MNIST")

@@ -246,3 +246,44 @@ $$
 $$
 \mathcal{W}[p,q]=\sqrt{\sum\limits_{i=1}^{d}{\left(\mu_i^2+(\sigma_i-1)^2\right)}}
 $$
+
+#### 3.1.3.
+
+在MNIST上实现了基于Wasserstein-2距离的VAE，实现代码保存在vae_wasserstein.py中，关键代码如下：
+
+```python
+def loss_function(reconstruction, x, mu, logvar):
+    """
+    VAE Loss = Reconstruction Loss + Wasserstein Distance
+
+    Reconstruction Loss: Binary Cross Entropy (treating pixels as Bernoulli)
+    Wasserstein Distance: Analytical Wasserstein Distance between N(mu, sigma) and N(0, I)
+    """
+    sigma2 = torch.exp(logvar)
+    BCE = F.binary_cross_entropy(reconstruction, x, reduction='sum')
+
+    Wasserstein2 = torch.sqrt(torch.sum((mu.pow(2) + (torch.sqrt(sigma2) - 1).pow(2))))
+    return BCE + Wasserstein2, BCE, Wasserstein2
+```
+
+具体结果如下：
+
+##### 训练过程中2个loss的变化
+
+![training_curves](imgs/WASSER/training_curves.png)
+
+##### 训练完成后，对比$x$和$\hat{x}$
+
+![reconstruction](imgs/WASSER/reconstruction.png)
+
+##### 训练完成后，对隐空间采样，展示相应的生成结果
+
+![latent](imgs/WASSER/generated_samples.png)
+
+##### 训练完成后可视化
+
+![visual](imgs/WASSER/latent_space.png)
+
+##### 训练完成后隐变量插值
+
+![interpolation](imgs/WASSER/interpolation_1_to_6.png)
