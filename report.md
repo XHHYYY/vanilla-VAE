@@ -287,3 +287,48 @@ def loss_function(reconstruction, x, mu, logvar):
 ##### 训练完成后隐变量插值
 
 ![interpolation](imgs/WASSER/interpolation_1_to_6.png)
+
+#### 3.1.4.
+
+在MNIST上实现了基于MSE的VAE，将原有的BCE替换为了MSE，实现代码保存在vae_mse.py中，关键代码如下：
+
+```python
+def loss_function(reconstruction, x, mu, logvar):
+    """
+    VAE Loss = Reconstruction Loss + KL Divergence
+
+    Reconstruction Loss: MSE
+    KL Divergence: Analytical KL between N(mu, sigma) and N(0, I)
+    """
+    sigma2 = torch.exp(logvar)
+    mse_lossfn = nn.MSELoss(reduction='sum')
+    MSE = mse_lossfn(reconstruction, x)
+    KLD = 0.5 * torch.sum(mu.pow(2) + sigma2 - logvar - 1)
+    return KLD + MSE, MSE, KLD
+```
+
+这里需要具体说明一下训练过程中遇到的问题：最开始我将MSE设置为`mse_lossfn = nn.MSELoss(reduction='mean')`，即平方误差的均值，训练时发现loss快速减到0.0066，且mse的loss又开始接近0，KLD的loss从~10一轮训练减到0，然后loss不再变化。之后将代码改为`mse_lossfn = nn.MSELoss(reduction='sum')`，即平方误差的求和之后发现训练正常。分析发现KLD公式中采用的是求和，如果MSE采用均值的话相当于和KLD之间差了一个$N=28\times28=784$的系数，导致两边loss和梯度大小不平衡，优化器会大力优化KLD，并将其减到0附近，此时KLD和MSE的梯度都非常小，因此loss难以进一步降低。当改成sum以后MSE和KLD量级匹配，优化器可以同步优化两个loss，因此能够正常优化得到期望的结果。
+
+具体结果如下：
+
+##### 训练过程中2个loss的变化
+
+![training_curves](imgs/MSE/training_curves.png)
+
+##### 训练完成后，对比$x$和$\hat{x}$
+
+![reconstruction](imgs/MSE/reconstruction.png)
+
+##### 训练完成后，对隐空间采样，展示相应的生成结果
+
+![latent](imgs/MSE/generated_samples.png)
+
+##### 训练完成后可视化
+
+![visual](imgs/MSE/latent_space.png)
+
+##### 训练完成后隐变量插值
+
+![interpolation](imgs/MSE/interpolation_1_to_6.png)
+
+训练结果显示采用MSE也可以得到正常的结果，但是观察可以发现相较于采用BCE+KLD和BCE+Wasserstein-2的两种方案，这一种方案得到的结果略模糊一些，边界没有前两种方案锐利，可能的原因是BCE采用二值伯努利分布假设，因此得到的结果仅有0-1两种可能，而MSE采用连续分布假设（高斯），因此输出结果的范围在0~1间连续，因此出现了“模糊”的情况，即出现了灰度值。

@@ -98,10 +98,10 @@ def loss_function(reconstruction, x, mu, logvar):
     KL Divergence: Analytical KL between N(mu, sigma) and N(0, I)
     """
     sigma2 = torch.exp(logvar)
-    mse_lossfn = nn.MSELoss(reduction='mean')
+    mse_lossfn = nn.MSELoss(reduction='sum')
     MSE = mse_lossfn(reconstruction, x)
     KLD = 0.5 * torch.sum(mu.pow(2) + sigma2 - logvar - 1)
-    return KLD - MSE, MSE, KLD
+    return KLD + MSE, MSE, KLD
 
 
 
@@ -481,9 +481,9 @@ def generate_visualizations(model, test_loader, device, train_losses=None, test_
     
     # Create imgs directory if it doesn't exist
     os.makedirs('imgs', exist_ok=True)
-    os.makedirs('imgs/KLD/', exist_ok=True)
+    os.makedirs('imgs/MSE/', exist_ok=True)
     
-    img_path = 'imgs/KLD/'
+    img_path = 'imgs/MSE/'
     
     # Plot training curves if training history is available
     if train_losses and test_losses and train_mses and train_klds:
