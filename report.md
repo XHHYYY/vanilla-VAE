@@ -42,7 +42,9 @@ $$
 
 \end{align*}
 $$
+
 所以有
+
 $$
 \log{p(x)}\geq D_{KL}(q(z|x)||p(z))+\mathop{\mathbb{E}}\limits_{q(z|x)}\left[\log{p(x|z)}\right]
 $$
@@ -85,7 +87,7 @@ $$
 z=\mu+\sigma\odot\varepsilon
 $$
 
-其中，$\odot$表示两个矢量点乘。$\varepsilon\sim\mathcal{N}(\bm{0},\bm{I})$，这样操作的好处在于对隐空间的采样操作转变为概率分布可导的调制操作，以实现网络的反向传播。
+其中，$\odot$表示两个矢量点乘。$\varepsilon\sim\mathcal{N}(\mathrm{0},\mathrm{I})$，这样操作的好处在于对隐空间的采样操作转变为概率分布可导的调制操作，以实现网络的反向传播。
 
 ### 1.4
 
@@ -332,3 +334,34 @@ def loss_function(reconstruction, x, mu, logvar):
 ![interpolation](imgs/MSE/interpolation_1_to_6.png)
 
 训练结果显示采用MSE也可以得到正常的结果，但是观察可以发现相较于采用BCE+KLD和BCE+Wasserstein-2的两种方案，这一种方案得到的结果略模糊一些，边界没有前两种方案锐利，可能的原因是BCE采用二值伯努利分布假设，因此得到的结果仅有0-1两种可能，而MSE采用连续分布假设（高斯），因此输出结果的范围在0~1间连续，因此出现了“模糊”的情况，即出现了灰度值。
+
+## 问题4：VAE与率失真
+
+### 4.1.
+
+将encoder的压缩过程视为一个压缩信道，输入为图像向量$x\in\mathrm{R}^{d_x}$，输出为隐空间向量$z\in\mathrm{R}^{d_z}$，定义失真为：
+$$
+d(\hat{x},x)=\mathop{\mathbb{E}}\limits_{i}\left[\lVert\hat{x}_i-x_i\rVert^2\right]
+$$
+
+则可以定义VAE的率失真函数为：
+$$
+R(D)=\min\limits_{p(z|x):\mathop{\mathbb{E}}\limits_{i}\left[d(\hat{x_i},x_i)\right]}{I(X,Z)}
+$$
+
+我们假设图像服从分布：$x\sim\mathcal{N}(\mathrm{0,\Sigma})$，其中$\Sigma=\text{diag}(\sigma^2_i),i\in[1,\sqrt{d_x}]$。
+
+由互信息定义：
+
+$$
+\begin{align*}
+    I(X;Z)&=\int\int p(x,z)\log{\frac{p(x,z)}{p(x)q(z)}dxdz}\\
+    &=\int\int q(z|x)p(x)\log{\frac{q(z|x)p(x)}{p(x)q(z)}dxdz}\\
+    &=\int\int p(x)q(z|x)\log{\frac{q(z|x)p(z)}{q(z)p(z)}dxdz}\\
+    &=\mathop{\mathbb{E}}\limits_{x}\left[\mathop{\mathbb{E}}\limits_{z|x}\left[\log{\frac{q(z|x)}{p(z)}}\right]\right]-\mathop{\mathbb{E}}\limits_{x,z}\left[\log{\frac{q(z)}{p(z)}}\right]\\
+    &=\mathop{\mathbb{E}}\limits_{x}\left[D_{KL}(q(z|x)||p(z))\right]-D_{KL}(q(z)||p(z))\\
+    &\leq\mathop{\mathbb{E}}\limits_{x}\left[D_{KL}(q(z|x)||p(z))\right]
+\end{align*}
+$$
+
+可见输入图像与隐空间输出的互信息可以表示为**先验匹配项对输入数据的期望减去隐空间变量偏离真实隐空间的程度**。我们在实际操作过程中可以用ELBO的先验匹配项作为互信息的上界估计，并通过优化器最小化先验匹配项来逼近真实互信息。因此我们可以去先验互信息作为VAE的码率。
