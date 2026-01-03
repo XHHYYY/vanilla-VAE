@@ -148,7 +148,7 @@ def train_epoch(model, train_loader, optimizer, device):
     """Train for one epoch"""
     model.train()
     train_loss = 0
-    train_bce = 0
+    train_mse = 0
     train_kld = 0
 
     for batch_idx, (data, _) in enumerate(train_loader):
@@ -161,38 +161,38 @@ def train_epoch(model, train_loader, optimizer, device):
         reconstruction, mu, logvar = model(data)
 
         # Compute loss
-        loss, bce, kld = loss_function(reconstruction, data, mu, logvar)
+        loss, mse, kld = loss_function(reconstruction, data, mu, logvar)
 
         # Backward pass
         loss.backward()
         optimizer.step()
 
         train_loss += loss.item()
-        train_bce += bce.item()
+        train_mse += mse.item()
         train_kld += kld.item()
 
     n_samples = len(train_loader.dataset)
-    return train_loss / n_samples, train_bce / n_samples, train_kld / n_samples
+    return train_loss / n_samples, train_mse / n_samples, train_kld / n_samples
 
 
 def test_epoch(model, test_loader, device):
     """Evaluate on test set"""
     model.eval()
     test_loss = 0
-    test_bce = 0
+    test_mse = 0
     test_kld = 0
 
     with torch.no_grad():
         for data, _ in test_loader:
             data = data.view(-1, INPUT_DIM).to(device)
             reconstruction, mu, logvar = model(data)
-            loss, bce, kld = loss_function(reconstruction, data, mu, logvar)
+            loss, mse, kld = loss_function(reconstruction, data, mu, logvar)
             test_loss += loss.item()
-            test_bce += bce.item()
+            test_mse += mse.item()
             test_kld += kld.item()
 
     n_samples = len(test_loader.dataset)
-    return test_loss / n_samples, test_bce / n_samples, test_kld / n_samples
+    return test_loss / n_samples, test_mse / n_samples, test_kld / n_samples
 
 
 def visualize_reconstruction(img_path, model, test_loader, device, n_images=10):
@@ -281,7 +281,7 @@ def visualize_latent_space(img_path, model, test_loader, device):
     plt.show()
 
 
-def plot_training_curves(img_path, train_losses, test_losses, train_bces, train_klds):
+def plot_training_curves(img_path, train_losses, test_losses, train_mses, train_klds):
     """Plot training curves"""
     fig, axes = plt.subplots(1, 3, figsize=(15, 4))
 
@@ -290,15 +290,15 @@ def plot_training_curves(img_path, train_losses, test_losses, train_bces, train_
     axes[0].plot(test_losses, label='Test')
     axes[0].set_xlabel('Epoch')
     axes[0].set_ylabel('Loss')
-    axes[0].set_title('Total Loss (BCE + KLD)')
+    axes[0].set_title('Total Loss (MSE + KLD)')
     axes[0].legend()
     axes[0].grid(True)
 
-    # BCE
-    axes[1].plot(train_bces, label='Train BCE')
+    # MSE
+    axes[1].plot(train_mses, label='Train MSE')
     axes[1].set_xlabel('Epoch')
-    axes[1].set_ylabel('BCE Loss')
-    axes[1].set_title('Reconstruction Loss (BCE)')
+    axes[1].set_ylabel('MSE Loss')
+    axes[1].set_title('Reconstruction Loss (MSE)')
     axes[1].legend()
     axes[1].grid(True)
 
@@ -344,27 +344,27 @@ def train_model(model, train_loader, test_loader, optimizer, device):
     # Training history
     train_losses = []
     test_losses = []
-    train_bces = []
+    train_mses = []
     train_klds = []
 
     # Training loop
     print("\nStarting training...")
     for epoch in range(1, EPOCHS + 1):
         # Train
-        train_loss, train_bce, train_kld = train_epoch(model, train_loader, optimizer, device)
+        train_loss, train_mse, train_kld = train_epoch(model, train_loader, optimizer, device)
 
         # Test
-        test_loss, test_bce, test_kld = test_epoch(model, test_loader, device)
+        test_loss, test_mse, test_kld = test_epoch(model, test_loader, device)
 
         # Store history
         train_losses.append(train_loss)
         test_losses.append(test_loss)
-        train_bces.append(train_bce)
+        train_mses.append(train_mse)
         train_klds.append(train_kld)
 
         # Print progress
         print(f"Epoch {epoch:3d}/{EPOCHS} | "
-              f"Train Loss: {train_loss:.4f} (BCE: {train_bce:.4f}, KLD: {train_kld:.4f}) | "
+              f"Train Loss: {train_loss:.4f} (MSE: {train_mse:.4f}, KLD: {train_kld:.4f}) | "
               f"Test Loss: {test_loss:.4f}")
 
     print("\nTraining complete!")
@@ -375,12 +375,12 @@ def train_model(model, train_loader, test_loader, optimizer, device):
         'optimizer_state_dict': optimizer.state_dict(),
         'train_losses': train_losses,
         'test_losses': test_losses,
-        'train_bces': train_bces,
+        'train_mses': train_mses,
         'train_klds': train_klds,
     }, 'vae_mnist.pth')
     print("Model saved to 'vae_mnist.pth'")
     
-    return train_losses, test_losses, train_bces, train_klds
+    return train_losses, test_losses, train_mses, train_klds
 
 
 def find_digit_images(model, test_loader, digit1, digit2, device):
@@ -475,7 +475,7 @@ def visualize_interpolation(img_path, model, test_loader, device, digit1=3, digi
     print(f"Interpolation visualization saved to '{filename}'")
 
 
-def generate_visualizations(model, test_loader, device, train_losses=None, test_losses=None, train_bces=None, train_klds=None):
+def generate_visualizations(model, test_loader, device, train_losses=None, test_losses=None, train_mses=None, train_klds=None):
     """Generate all visualizations"""
     print("\nGenerating visualizations...")
     
@@ -486,8 +486,8 @@ def generate_visualizations(model, test_loader, device, train_losses=None, test_
     img_path = 'imgs/KLD/'
     
     # Plot training curves if training history is available
-    if train_losses and test_losses and train_bces and train_klds:
-        plot_training_curves(img_path, train_losses, test_losses, train_bces, train_klds)
+    if train_losses and test_losses and train_mses and train_klds:
+        plot_training_curves(img_path, train_losses, test_losses, train_mses, train_klds)
     
     # Visualize reconstructions
     visualize_reconstruction(img_path, model, test_loader, device)
@@ -547,7 +547,7 @@ def main():
         optimizer = torch.optim.Adam(model.parameters(), lr=LEARNING_RATE)
         
         # Train model
-        train_losses, test_losses, train_bces, train_klds = train_model(
+        train_losses, test_losses, train_mses, train_klds = train_model(
             model, train_loader, test_loader, optimizer, device
         )
         
@@ -560,10 +560,10 @@ def main():
             # Try to load additional training history if available
             try:
                 checkpoint = torch.load(args.model_path, map_location=device)
-                train_bces = checkpoint.get('train_bces', [])
+                train_mses = checkpoint.get('train_mses', [])
                 train_klds = checkpoint.get('train_klds', [])
             except:
-                train_bces = []
+                train_mses = []
                 train_klds = []
                 
         except FileNotFoundError:
@@ -576,7 +576,7 @@ def main():
     if not args.no_viz:
         generate_visualizations(
             model, test_loader, device, 
-            train_losses, test_losses, train_bces, train_klds
+            train_losses, test_losses, train_mses, train_klds
         )
     else:
         print("\nVisualization generation skipped (--no-viz flag used)")
