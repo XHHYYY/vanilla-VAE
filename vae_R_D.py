@@ -9,6 +9,10 @@ from tqdm import tqdm
 import argparse
 import os
 
+global beta
+global rate
+global distortion
+
 # Set random seed for reproducibility
 torch.manual_seed(42)
 np.random.seed(42)
@@ -101,7 +105,7 @@ def loss_function(reconstruction, x, mu, logvar):
     mse_lossfn = nn.MSELoss(reduction='sum')
     MSE = mse_lossfn(reconstruction, x)
     KLD = 0.5 * torch.sum(mu.pow(2) + sigma2 - logvar - 1)
-    return KLD + MSE, MSE, KLD
+    return beta*KLD + MSE, MSE, KLD
 
 
 
@@ -369,17 +373,6 @@ def train_model(model, train_loader, test_loader, optimizer, device):
 
     print("\nTraining complete!")
     
-    # Save model
-    torch.save({
-        'model_state_dict': model.state_dict(),
-        'optimizer_state_dict': optimizer.state_dict(),
-        'train_losses': train_losses,
-        'test_losses': test_losses,
-        'train_mses': train_mses,
-        'train_klds': train_klds,
-    }, 'vae_mnist.pth')
-    print("Model saved to 'vae_mnist.pth'")
-    
     return train_losses, test_losses, train_mses, train_klds
 
 
@@ -504,15 +497,6 @@ def generate_visualizations(model, test_loader, device, train_losses=None, test_
 
 
 def main():
-    """Main function with training/loading option"""
-    parser = argparse.ArgumentParser(description='VAE on MNIST')
-    parser.add_argument('--train', action='store_true', 
-                       help='Train model from scratch')
-    parser.add_argument('--model-path', type=str, default='vae_mnist.pth',
-                       help='Path to saved model file')
-    parser.add_argument('--no-viz', action='store_true',
-                       help='Skip visualization generation')
-    args = parser.parse_args()
         
     print("=" * 60)
     print("Vanilla VAE on MNIST")
@@ -522,7 +506,6 @@ def main():
     print(f"Learning Rate: {LEARNING_RATE}")
     print(f"Latent Dimension: {LATENT_DIM}")
     print(f"Hidden Dimension: {HIDDEN_DIM}")
-    print(f"Model Path: {args.model_path}")
     print("=" * 60)
 
     # Load data
@@ -531,56 +514,35 @@ def main():
     print(f"Test samples: {len(test_loader.dataset)}")
 
     # Initialize or load model
-    if args.train:
-        print("\n=== TRAINING MODE ===")
-        # Initialize model
-        model = VAE(
-            input_dim=INPUT_DIM,
-            hidden_dim=HIDDEN_DIM,
-            latent_dim=LATENT_DIM
-        ).to(device)
+    print("\n=== TRAINING MODE ===")
+    # Initialize model
+    model = VAE(
+        input_dim=INPUT_DIM,
+        hidden_dim=HIDDEN_DIM,
+        latent_dim=LATENT_DIM
+    ).to(device)
 
-        print(f"\nModel architecture:\n{model}")
-        print(f"\nTotal parameters: {sum(p.numel() for p in model.parameters()):,}")
+    print(f"\nModel architecture:\n{model}")
+    print(f"\nTotal parameters: {sum(p.numel() for p in model.parameters()):,}")
 
-        # Optimizer
-        optimizer = torch.optim.Adam(model.parameters(), lr=LEARNING_RATE)
-        
+    # Optimizer
+    optimizer = torch.optim.Adam(model.parameters(), lr=LEARNING_RATE)
+    
+    # R D initialization
+    global beta
+    global rate
+    global distortion
+    rate = []
+    distortion = []
+    beta_list = [1e-4, 1e-3, 1e-2, 1e-1, 1, 5, 10, 100]
+    for beta in beta_list:
+        print(f"\nTraining with beta = {beta}...")
         # Train model
         train_losses, test_losses, train_mses, train_klds = train_model(
             model, train_loader, test_loader, optimizer, device
         )
-        
-    else:
-        print("\n=== INFERENCE MODE ===")
-        try:
-            # Load trained model
-            model, train_losses, test_losses = load_model(args.model_path, device)
-            
-            # Try to load additional training history if available
-            try:
-                checkpoint = torch.load(args.model_path, map_location=device)
-                train_mses = checkpoint.get('train_mses', [])
-                train_klds = checkpoint.get('train_klds', [])
-            except:
-                train_mses = []
-                train_klds = []
-                
-        except FileNotFoundError:
-            print(f"No trained model found at '{args.model_path}'")
-            print("Please train the model first using: python vae_demo.py --train")
-            return
-
-
-    # Generate visualizations
-    if not args.no_viz:
-        generate_visualizations(
-            model, test_loader, device, 
-            train_losses, test_losses, train_mses, train_klds
-        )
-    else:
-        print("\nVisualization generation skipped (--no-viz flag used)")
-
+        rate.append(train_klds[-1])
+        distortion.append(train_mses[-1])
 
 if __name__ == "__main__":
     main()
