@@ -46,7 +46,7 @@ $$
 所以有
 
 $$
-\log{p(x)}\geq D_{KL}(q(z|x)||p(z))+\mathop{\mathbb{E}}\limits_{q(z|x)}\left[\log{p(x|z)}\right]
+\log{p(x)}\geq -D_{KL}(q(z|x)||p(z))+\mathop{\mathbb{E}}\limits_{q(z|x)}\left[\log{p(x|z)}\right]
 $$
 
 #### 1.2.2
@@ -249,7 +249,7 @@ $$
 \mathcal{W}[p,q]=\sqrt{\sum\limits_{i=1}^{d}{\left(\mu_i^2+(\sigma_i-1)^2\right)}}
 $$
 
-#### 3.1.3.
+#### 3.1.3
 
 在MNIST上实现了基于Wasserstein-2距离的VAE，实现代码保存在vae_wasserstein.py中，关键代码如下：
 
@@ -290,7 +290,7 @@ def loss_function(reconstruction, x, mu, logvar):
 
 ![interpolation](imgs/WASSER/interpolation_1_to_6.png)
 
-#### 3.1.4.
+#### 3.1.4
 
 在MNIST上实现了基于MSE的VAE，将原有的BCE替换为了MSE，实现代码保存在vae_mse.py中，关键代码如下：
 
@@ -337,14 +337,14 @@ def loss_function(reconstruction, x, mu, logvar):
 
 ## 问题4：VAE与率失真
 
-### 4.1.
+### 4.1
 
 将encoder的压缩过程视为一个压缩信道，输入为图像向量$x\in\mathrm{R}^{d_x}$，输出为隐空间向量$z\in\mathrm{R}^{d_z}$，定义失真为：
 $$
 d(\hat{x},x)=\mathop{\mathbb{E}}\limits_{i}\left[\lVert\hat{x}_i-x_i\rVert^2\right]
 $$
 
-则可以定义VAE的率失真函数为：
+则可以定义VAE的率失真函数为输出结果和输入图片的MSE：
 $$
 R(D)=\min\limits_{p(z|x):\mathop{\mathbb{E}}\limits_{i}\left[d(\hat{x_i},x_i)\right]}{I(X,Z)}
 $$
@@ -365,3 +365,30 @@ $$
 $$
 
 可见输入图像与隐空间输出的互信息可以表示为**先验匹配项对输入数据的期望减去隐空间变量偏离真实隐空间的程度**。我们在实际操作过程中可以用ELBO的先验匹配项作为互信息的上界估计，并通过优化器最小化先验匹配项来逼近真实互信息。因此我们可以去先验互信息作为VAE的码率。
+
+### 4.2
+
+在前面的分析中，我们将ELBO分解为先验匹配项和重构项，即：
+
+$$
+\log{p(x)}\geq -D_{KL}(q(z|x)||p(z))+\mathop{\mathbb{E}}\limits_{q(z|x)}\left[\log{p(x|z)}\right]
+$$
+我们训练中的主要动作就是最小化以下损失函数：
+$$
+\begin{align*}
+    \mathcal{L}&=\min\limits_{q}\left[D_{KL}(q(z|x)||p(z))-\mathop{\mathbb{E}}\limits_{q(z|x)}\left[\log{p(x|z)}\right]\right]\\
+    &=\min\limits_{q}\left[\frac{1}{2}\sum\limits_{i=1}^{d}(\mu_i^2+\sigma_i^2-\log\sigma_i^2-1)+\text{MSE}(x,\hat{x})\right]\\
+    &=\min\limits_{q}\left[\text{码率上界估计}+\text{失真}\right]
+\end{align*}
+$$
+
+优化器同步优化这两个损失项。为了得到码率和失真的变化曲线，可以在码率上界估计（先验匹配项）前增加一个权重系数$\beta$，即：
+$$
+\mathcal{L}=\min\limits_{q}\left[\beta\cdot D_{KL}(q(z|x)||p(z))+\text{MSE}(x,\hat{x})\right]
+$$
+
+通过调整$\beta$的大小，可以调整优化器的优化重点：
+
+1. $\beta\rightarrow0$，优化器几乎仅优化失真项，失真项趋近于0，此时得到$R(0)$。
+2. $\beta$取正常范围值（~10），优化器同步优化两个loss，得到若干个$R(D)$的数据点。
+3. $\beta\rightarrow\infty$，优化器几乎仅优化先验匹配项，即码率，此时码率趋近于0，得到$R(D_{max})$

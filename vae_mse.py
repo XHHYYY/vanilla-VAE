@@ -377,8 +377,8 @@ def train_model(model, train_loader, test_loader, optimizer, device):
         'test_losses': test_losses,
         'train_mses': train_mses,
         'train_klds': train_klds,
-    }, 'vae_mnist.pth')
-    print("Model saved to 'vae_mnist.pth'")
+    }, 'vae_mse.pth')
+    print("Model saved to 'vae_mse.pth'")
     
     return train_losses, test_losses, train_mses, train_klds
 
@@ -508,7 +508,7 @@ def main():
     parser = argparse.ArgumentParser(description='VAE on MNIST')
     parser.add_argument('--train', action='store_true', 
                        help='Train model from scratch')
-    parser.add_argument('--model-path', type=str, default='vae_mnist.pth',
+    parser.add_argument('--model-path', type=str, default='vae_mse.pth',
                        help='Path to saved model file')
     parser.add_argument('--no-viz', action='store_true',
                        help='Skip visualization generation')
