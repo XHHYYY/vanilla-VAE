@@ -378,5 +378,5 @@ def main():
     plot_RD_curve('RD.csv', 'imgs/RD/RD_curve.png')
 
 if __name__ == "__main__":
-    # main()
-    plot_RD_curve()
+    main()
+    # plot_RD_curve()
