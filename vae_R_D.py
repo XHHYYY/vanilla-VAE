@@ -543,7 +543,15 @@ def main():
         )
         rate.append(train_klds[-1])
         distortion.append(train_mses[-1])
+    
+    # Save rate and distortion to CSV file
+    import csv
+    with open('RD.csv', 'w', newline='') as f:
+        writer = csv.writer(f)
+        writer.writerow(['MSE', 'KLD'])
+        for mse, kld in zip(distortion, rate):
+            writer.writerow([mse, kld])
+    print("\nRD data saved to 'RD.csv'")
 
 if __name__ == "__main__":
     main()
-
