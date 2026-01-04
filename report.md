@@ -392,3 +392,81 @@ $$
 1. $\beta\rightarrow0$，优化器几乎仅优化失真项，失真项趋近于0，此时得到$R(0)$。
 2. $\beta$取正常范围值（~10），优化器同步优化两个loss，得到若干个$R(D)$的数据点。
 3. $\beta\rightarrow\infty$，优化器几乎仅优化先验匹配项，即码率，此时码率趋近于0，得到$R(D_{max})$
+
+为了画出$R(D)$曲线，实现了相关代码，位于vae_R_D.py文件。关键代码如下：
+
+```python
+def loss_function(reconstruction, x, mu, logvar):
+    """
+    VAE Loss = Reconstruction Loss + KL Divergence
+
+    Reconstruction Loss: MSE
+    KL Divergence: Analytical KL between N(mu, sigma) and N(0, I)
+    """
+    sigma2 = torch.exp(logvar)
+    mse_lossfn = nn.MSELoss(reduction='sum')
+    MSE = mse_lossfn(reconstruction, x)
+    KLD = 0.5 * torch.sum(mu.pow(2) + sigma2 - logvar - 1)
+    return beta*KLD + MSE, MSE, KLD
+```
+
+```python
+def main():
+    ...
+    # R D initialization
+    global beta
+    global rate
+    global distortion
+    rate = []
+    distortion = []
+    beta_list = [1e-4, 1e-3, 1e-2, 1e-1, 1, 1e1, 1e2, 1e3, 1e4]
+    for beta in beta_list:
+        print(f"\nTraining with beta = {beta}...")
+        # Train model
+        train_losses, test_losses, train_mses, train_klds = train_model(
+            model, train_loader, test_loader, optimizer, device
+        )
+        rate.append(train_klds[-1])
+        distortion.append(train_mses[-1])
+    ...
+```
+
+画出不同$\beta$取值下$R(D)$的曲线如下图：
+![R(D)](imgs/RD/RD_curve.png)
+
+可以观察到随着失真增加，码率程递减的趋势。但部分数据点出现了失真和码率同步降低的情况（前四个数据点），不太清楚其中的原因，猜测可能是$\beta$从接近0增大的过程中增加了KLD的权重，使得优化器可以协同优化两个变量，并更好地使MSE降低，但$\beta$变得足够大时相应的潜在收益消耗殆尽并接近$R(D)$的理论边界，因此当$\beta$足够大时曲线与预期相符。这里贴一段AI的解释：
+
+> 2. 优化动力学：梯度下降的“协同效应”
+> 从优化角度，ELBO 损失函数是：
+> $$ \mathcal{L} = \text{MSE} + \beta \cdot \text{KLD} $$
+> 当 $\beta$ 较小时，MSE 项占主导。但 KLD 项并不是独立的——它和 MSE 项共享编码器参数 $\phi$。具体来说：
+> - **MSE 的梯度**：$\nabla_\phi \text{MSE}$ 会推动编码器输出 $z$ 使得解码器能更好重构 $x$。
+> - **KLD 的梯度**：$\nabla_\phi \text{KLD}$ 会推动编码器输出 $z$ 使得 $q(z|x)$ 更接近 $p(z)$。
+> 在训练初期，这两个梯度方向可能**部分对齐**：
+> - 如果解码器还没学会，MSE 很大，编码器可能输出“大”的 $z$（方差大）来提供更多信息。
+> - 当解码器学会后，MSE 变小，编码器可以输出“小”的 $z$（方差小）来匹配先验，同时保持重构质量。
+> 因此，在初期，MSE 和 KLD 会**同时下降**，因为优化过程在“协同”调整编码器和解码器，直到它们达到一个平衡点。
+> ---
+> 3. 为什么后期 KLD 不再下降？
+> 当 $\beta$ 增大（如 $\beta=1, 10, 100$），KLD 项的权重变大，优化目标从“重构优先”转向“压缩优先”。此时：
+> - **KLD 被强制降低**：编码器必须输出接近先验的 $z$，即使这会牺牲重构质量。
+> - **MSE 开始上升**：因为 $z$ 被压缩得太“紧”，解码器无法从 $z$ 中恢复出 $x$，导致重构误差增大。
+> 所以，后期曲线会呈现**KLD 降低、MSE 上升**的典型率失真权衡。
+> ---
+> 4. 总结：前四个点的物理意义
+> 前四个点（$\beta$ 较小）的同步下降，本质上是 VAE 在**学习如何编码和解码**的过程：
+> - **MSE 下降**：解码器在学会“解压缩”。
+> - **KLD 下降**：编码器在学会“压缩”到先验。
+> 当两者都学会后，模型进入“平衡状态”，此时再增大 $\beta$，就会开始牺牲重构质量来换取更低的码率（即后期的曲线）。
+> ---
+> 5. 一个通信类比
+> 这就像在训练一个**信道编码器-解码器对**：
+> - 初期：编码器和解码器都在“磨合”，编码器输出“大”的码字（高码率），解码器努力“纠错”（低失真）。
+> - 后期：编码器学会输出“小”的码字（低码率），解码器努力“解压缩”（高失真）。
+> 所以，前四个点的同步下降，其实是 VAE 在“学习如何通信”的初期阶段，而后期则是“如何高效通信”的阶段。
+> ---
+> 6. 数学表达（Latex）
+> 如果用数学语言总结，前四个点的行为可以描述为：
+> $$ \min_{\phi, \theta} \mathcal{L}(\phi, \theta) = \min_{\phi, \theta} \left( \text{MSE}(\phi, \theta) + \beta \cdot \text{KLD}(\phi) \right) $$
+> 当 $\beta$ 较小时，$\text{MSE}$ 占主导，优化过程会同时调整 $\phi$ 和 $\theta$，使得两者都下降。当 $\beta$ 增大，$\text{KLD}$ 占主导，优化过程会牺牲 $\text{MSE}$ 来降低 $\text{KLD}$。
+> 

@@ -199,126 +199,6 @@ def test_epoch(model, test_loader, device):
     return test_loss / n_samples, test_mse / n_samples, test_kld / n_samples
 
 
-def visualize_reconstruction(img_path, model, test_loader, device, n_images=10):
-    """Visualize original images and their reconstructions"""
-    model.eval()
-
-    # Get a batch of test images
-    data, _ = next(iter(test_loader))
-    data = data[:n_images]
-
-    with torch.no_grad():
-        data_flat = data.view(-1, INPUT_DIM).to(device)
-        reconstruction, _, _ = model(data_flat)
-        reconstruction = reconstruction.view(-1, 1, 28, 28).cpu()
-
-    # Plot
-    fig, axes = plt.subplots(2, n_images, figsize=(15, 3))
-
-    for i in range(n_images):
-        # Original
-        axes[0, i].imshow(data[i].squeeze(), cmap='gray')
-        axes[0, i].axis('off')
-        if i == 0:
-            axes[0, i].set_title('Original', fontsize=12)
-
-        # Reconstruction
-        axes[1, i].imshow(reconstruction[i].squeeze(), cmap='gray')
-        axes[1, i].axis('off')
-        if i == 0:
-            axes[1, i].set_title('Reconstructed', fontsize=12)
-
-    plt.tight_layout()
-    plt.savefig(img_path+'reconstruction.png', dpi=150, bbox_inches='tight')
-    plt.show()
-
-
-def generate_samples(img_path, model, device, n_samples=20):
-    """Generate new samples from the model"""
-    model.eval()
-
-    with torch.no_grad():
-        samples = model.sample(n_samples, device)
-        samples = samples.view(-1, 1, 28, 28).cpu()
-
-    # Plot in a grid
-    n_rows = 4
-    n_cols = 5
-    fig, axes = plt.subplots(n_rows, n_cols, figsize=(10, 8))
-
-    for i, ax in enumerate(axes.flat):
-        if i < n_samples:
-            ax.imshow(samples[i].squeeze(), cmap='gray')
-        ax.axis('off')
-
-    plt.suptitle('Generated Samples from VAE', fontsize=14)
-    plt.tight_layout()
-    plt.savefig(img_path+'generated_samples.png', dpi=150, bbox_inches='tight')
-    plt.show()
-
-
-def visualize_latent_space(img_path, model, test_loader, device):
-    """Visualize the 2D latent space (only works well with latent_dim=2)"""
-    model.eval()
-
-    latents = []
-    labels = []
-
-    with torch.no_grad():
-        for data, label in test_loader:
-            data = data.view(-1, INPUT_DIM).to(device)
-            mu, _ = model.encode(data)
-            latents.append(mu.cpu().numpy())
-            labels.append(label.numpy())
-
-    latents = np.concatenate(latents, axis=0)
-    labels = np.concatenate(labels, axis=0)
-
-    # If latent dim > 2, use first two dimensions
-    plt.figure(figsize=(10, 8))
-    scatter = plt.scatter(latents[:, 0], latents[:, 1], c=labels, cmap='tab10', alpha=0.5, s=5)
-    plt.colorbar(scatter, label='Digit')
-    plt.xlabel('Latent Dimension 1')
-    plt.ylabel('Latent Dimension 2')
-    plt.title('Latent Space Visualization (First 2 Dimensions)')
-    plt.savefig(img_path+'latent_space.png', dpi=150, bbox_inches='tight')
-    plt.show()
-
-
-def plot_training_curves(img_path, train_losses, test_losses, train_mses, train_klds):
-    """Plot training curves"""
-    fig, axes = plt.subplots(1, 3, figsize=(15, 4))
-
-    # Total loss
-    axes[0].plot(train_losses, label='Train')
-    axes[0].plot(test_losses, label='Test')
-    axes[0].set_xlabel('Epoch')
-    axes[0].set_ylabel('Loss')
-    axes[0].set_title('Total Loss (MSE + KLD)')
-    axes[0].legend()
-    axes[0].grid(True)
-
-    # MSE
-    axes[1].plot(train_mses, label='Train MSE')
-    axes[1].set_xlabel('Epoch')
-    axes[1].set_ylabel('MSE Loss')
-    axes[1].set_title('Reconstruction Loss (MSE)')
-    axes[1].legend()
-    axes[1].grid(True)
-
-    # KLD
-    axes[2].plot(train_klds, label='Train KLD')
-    axes[2].set_xlabel('Epoch')
-    axes[2].set_ylabel('KL Divergence')
-    axes[2].set_title('KL Divergence')
-    axes[2].legend()
-    axes[2].grid(True)
-
-    plt.tight_layout()
-    plt.savefig(img_path+'training_curves.png', dpi=150, bbox_inches='tight')
-    plt.show()
-
-
 def load_model(model_path, device):
     """Load trained model from checkpoint"""
     if not os.path.exists(model_path):
@@ -376,126 +256,67 @@ def train_model(model, train_loader, test_loader, optimizer, device):
     return train_losses, test_losses, train_mses, train_klds
 
 
-def find_digit_images(model, test_loader, digit1, digit2, device):
-    """Find specific digit images from test dataset"""
-    model.eval()
-    found_digit1 = None
-    found_digit2 = None
-    z1_list = []
-    z2_list = []
-    
-    with torch.no_grad():
-        for data, labels in test_loader:
-            data = data.view(-1, INPUT_DIM).to(device)
-            
-            # Get latent vectors for all images in batch
-            mu, logvar = model.encode(data)
-            z = model.reparameterize(mu, logvar)
-            
-            # Find images of the specified digits
-            for i in range(len(labels)):
-                label = labels[i].item()
-                if label == digit1 and found_digit1 is None:
-                    found_digit1 = data[i:i+1]
-                    z1_list.append(mu[i:i+1])
-                elif label == digit2 and found_digit2 is None:
-                    found_digit2 = data[i:i+1]
-                    z2_list.append(mu[i:i+1])
-                
-                # Break if we found both digits
-                if found_digit1 is not None and found_digit2 is not None:
-                    break
-            
-            if found_digit1 is not None and found_digit2 is not None:
-                break
-    
-    if found_digit1 is None or found_digit2 is None:
-        raise ValueError(f"Could not find both digits {digit1} and {digit2} in test dataset")
-    
-    return found_digit1, found_digit2, z1_list[0], z2_list[0]
 
-
-def interpolate_latent_space(z1, z2, num_steps=10):
-    """Perform linear interpolation between two latent vectors"""
-    # Create interpolation weights
-    alphas = torch.linspace(0, 1, num_steps)
+def plot_RD_curve(csv_path='RD.csv', output_path='imgs/RD/RD_curve.png'):
+    """
+    Plot Rate-Distortion curve from CSV data.
     
-    # Perform interpolation
-    interpolated_z = []
-    for alpha in alphas:
-        z_interp = (1 - alpha) * z1 + alpha * z2
-        interpolated_z.append(z_interp)
+    Args:
+        csv_path: Path to CSV file containing MSE and KLD data
+        output_path: Path to save the plotted figure
+    """
+    # Read data from CSV file
+    import pandas as pd
     
-    return torch.cat(interpolated_z, dim=0), alphas
-
-
-def visualize_interpolation(img_path, model, test_loader, device, digit1=3, digit2=9, num_steps=10):
-    """Visualize interpolation between two digits in latent space"""
-    print(f"\nGenerating interpolation between digit {digit1} and digit {digit2}...")
+    if not os.path.exists(csv_path):
+        raise FileNotFoundError(f"CSV file not found: {csv_path}")
     
-    model.eval()
+    # Load data
+    df = pd.read_csv(csv_path)
     
-    # Find images of the specified digits
-    img1, img2, z1, z2 = find_digit_images(model, test_loader, digit1, digit2, device)
+    # Extract MSE (distortion) and KLD (rate)
+    mse_values = df['MSE'].values
+    kld_values = df['KLD'].values
     
-    # Perform interpolation
-    interpolated_z, alphas = interpolate_latent_space(z1, z2, num_steps)
+    # Create output directory if it doesn't exist
+    os.makedirs(os.path.dirname(output_path), exist_ok=True)
     
-    # Decode interpolated latent vectors
-    with torch.no_grad():
-        interpolated_images = model.decode(interpolated_z)
+    # Plot Rate-Distortion curve
+    plt.figure(figsize=(10, 8))
+    plt.plot(mse_values, kld_values, 'b-o', linewidth=2, markersize=8, label='R(D) Curve')
     
-    # Convert to numpy for plotting
-    interpolated_images = interpolated_images.view(-1, 1, 28, 28).cpu()
+    # Add labels and title
+    plt.xlabel('Distortion (MSE)', fontsize=14, fontweight='bold')
+    plt.ylabel('Rate (KLD) [bits]', fontsize=14, fontweight='bold')
+    plt.title('Rate-Distortion Curve for VAE', fontsize=16, fontweight='bold')
     
-    # Create the plot
-    fig, axes = plt.subplots(1, num_steps, figsize=(20, 6))
-
-    # Plot interpolated images
-    for i in range(num_steps):
-        axes[i].imshow(interpolated_images[i].squeeze(), cmap='gray')
-        axes[i].axis('off')
-        axes[i].set_title(f'α={alphas[i]:.2f}', fontsize=20)
-
-    plt.suptitle(f'Latent Space Interpolation: {digit1} → {digit2}', fontsize=25, y=0.98)
+    # Add grid and legend
+    plt.grid(True, alpha=0.3, linestyle='--')
+    plt.legend(fontsize=12)
+    
+    # Adjust tick parameters
+    plt.tick_params(axis='both', which='major', labelsize=12)
+    
+    # Set axis limits to show the curve better
+    plt.xlim(left=0)
+    plt.ylim(bottom=0)
+    
+    # Save figure
     plt.tight_layout()
+    plt.savefig(output_path, dpi=300, bbox_inches='tight')
+    print(f"R(D) curve saved to '{output_path}'")
     
-    # Save the plot
-    filename = f'{img_path}interpolation_{digit1}_to_{digit2}.png'
-    plt.savefig(filename, dpi=150, bbox_inches='tight')
+    # Display the plot
     plt.show()
     
-    print(f"Interpolation visualization saved to '{filename}'")
-
-
-def generate_visualizations(model, test_loader, device, train_losses=None, test_losses=None, train_mses=None, train_klds=None):
-    """Generate all visualizations"""
-    print("\nGenerating visualizations...")
-    
-    # Create imgs directory if it doesn't exist
-    os.makedirs('imgs', exist_ok=True)
-    os.makedirs('imgs/MSE/', exist_ok=True)
-    
-    img_path = 'imgs/MSE/'
-    
-    # Plot training curves if training history is available
-    if train_losses and test_losses and train_mses and train_klds:
-        plot_training_curves(img_path, train_losses, test_losses, train_mses, train_klds)
-    
-    # Visualize reconstructions
-    visualize_reconstruction(img_path, model, test_loader, device)
-    
-    # Generate new samples
-    generate_samples(img_path, model, device)
-    
-    # Visualize latent space
-    visualize_latent_space(img_path, model, test_loader, device)
-    
-    visualize_interpolation(img_path, model, test_loader, device, 1, 6, 10)
-    
-    print(f"\nAll visualizations saved to {img_path} directory!")
-
-
+    # Print statistics
+    print("\n" + "=" * 60)
+    print("Rate-Distortion Statistics")
+    print("=" * 60)
+    print(f"Rate (KLD) range: [{kld_values.min():.4f}, {kld_values.max():.4f}]")
+    print(f"Distortion (MSE) range: [{mse_values.min():.4f}, {mse_values.max():.4f}]")
+    print(f"Number of data points: {len(kld_values)}")
+    print("=" * 60)
 def main():
         
     print("=" * 60)
@@ -534,7 +355,7 @@ def main():
     global distortion
     rate = []
     distortion = []
-    beta_list = [1e-4, 1e-3, 1e-2, 1e-1, 1, 5, 10, 100]
+    beta_list = [1e-4, 1e-3, 1e-2, 1e-1, 1, 1e1, 1e2, 1e3, 1e4]
     for beta in beta_list:
         print(f"\nTraining with beta = {beta}...")
         # Train model
@@ -550,8 +371,12 @@ def main():
         writer = csv.writer(f)
         writer.writerow(['MSE', 'KLD'])
         for mse, kld in zip(distortion, rate):
-            writer.writerow([mse, kld])
+            writer.writerow([f'{mse:.4f}', f'{kld:.4f}'])
     print("\nRD data saved to 'RD.csv'")
+    
+    # Plot R(D) curve
+    plot_RD_curve('RD.csv', 'imgs/RD/RD_curve.png')
 
 if __name__ == "__main__":
-    main()
+    # main()
+    plot_RD_curve()
