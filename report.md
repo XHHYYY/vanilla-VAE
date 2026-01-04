@@ -469,4 +469,5 @@ def main():
 > 如果用数学语言总结，前四个点的行为可以描述为：
 > $$ \min_{\phi, \theta} \mathcal{L}(\phi, \theta) = \min_{\phi, \theta} \left( \text{MSE}(\phi, \theta) + \beta \cdot \text{KLD}(\phi) \right) $$
 > 当 $\beta$ 较小时，$\text{MSE}$ 占主导，优化过程会同时调整 $\phi$ 和 $\theta$，使得两者都下降。当 $\beta$ 增大，$\text{KLD}$ 占主导，优化过程会牺牲 $\text{MSE}$ 来降低 $\text{KLD}$。
-> 
+
+若忽略前四个点MSE下降的情况，曲线符合$R(D)$曲线的形状。随着允许的MSE（失真）的增加，码率单调下降，并且是D的下凸函数。根据数据可知当$R(D)=0$时，$D_{max}\approx52.75$。
